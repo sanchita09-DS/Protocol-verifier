@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#172820">
+  <meta name="description" content="Explore communication protocol DFAs, product automata, reachability, and deadlock detection.">
+  <title>Protocol Verifier — Automata Lab</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="masthead">
+    <div class="topline">
+      <a class="brand" href="#top" aria-label="Protocol Verifier home">
+        <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
+        <span>TRACE<span class="brand-light"> / LAB</span></span>
+      </a>
+      <div class="top-meta"><span class="live-dot"></span> THEORY OF COMPUTATION <span class="meta-divider">/</span> PS05</div>
+    </div>
+    <div class="hero" id="top">
+      <div class="hero-copy">
+        <p class="eyebrow">AUTOMATA HACKATHON <span>·</span> 5TH SEMESTER</p>
+        <h1>Protocol <em>Verifier</em></h1>
+        <p class="hero-lede">Put every sender and receiver in the same state space. Let breadth-first search find where communication can get stuck.</p>
+        <div class="concept-tags" aria-label="Core concepts">
+          <span>DFA</span><span>PRODUCT AUTOMATON</span><span>REACHABILITY / BFS</span>
+        </div>
+      </div>
+      <div class="hero-stamp" aria-label="Problem set 05">
+        <span class="stamp-number">05</span>
+        <span class="stamp-label">PROBLEM<br>SET</span>
+        <span class="stamp-rule"></span>
+        <span class="stamp-small">AUTH · ACK<br>TIMEOUT · RETRY</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="page-shell">
+    <section class="control-card panel" aria-labelledby="setup-title">
+      <div class="section-kicker"><span class="kicker-index">01</span> MODEL CONFIGURATION</div>
+      <div class="control-row">
+        <div class="field-group">
+          <label for="version">Protocol version</label>
+          <select id="version">
+            <option value="buggy">Buggy — planted deadlocks</option>
+            <option value="fixed">Fixed — recovery enabled</option>
+          </select>
+        </div>
+        <div class="field-group sender-field">
+          <label for="senders">Number of senders</label>
+          <select id="senders">
+            <option value="1">1 sender</option>
+            <option value="2" selected>2 senders</option>
+            <option value="3">3 senders</option>
+            <option value="4">4 senders · bonus</option>
+          </select>
+        </div>
+        <div class="mutation-control" id="mutationWrap">
+          <label class="switch-label" for="mutation">
+            <span class="switch" aria-hidden="true"><input id="mutation" type="checkbox"><span class="switch-track"></span></span>
+            <span><b>Bring a bug back</b><small>Disable duplicate-auth recovery</small></span>
+          </label>
+          <span class="mutation-tag">FIXED-ONLY MUTATION</span>
+        </div>
+        <button id="verifyBtn" class="button-primary" type="button">
+          <span>Verify protocol</span><span class="button-arrow" aria-hidden="true">↗</span>
+        </button>
+      </div>
+      <p class="control-note"><span class="note-star">✳</span> Shared events move every DFA that knows the event; a timeout can move one sender alone.</p>
+    </section>
+
+    <section id="verdict" class="verdict" role="status" aria-live="polite" aria-atomic="true"></section>
+    <section id="stats" class="stats-grid" aria-label="Verification results"></section>
+
+    <div class="results-grid">
+      <section class="panel deadlock-panel" aria-labelledby="deadlock-title">
+        <div class="panel-heading">
+          <div><div class="section-kicker"><span class="kicker-index">02</span> COUNTEREXAMPLES</div><h2 id="deadlock-title">Deadlocks &amp; shortest traces</h2></div>
+          <span id="deadlockBadge" class="count-badge">—</span>
+        </div>
+        <p class="panel-intro">A deadlock is reachable, not final, and has no enabled event. BFS parent pointers give the shortest path here.</p>
+        <div id="deadlocks" class="deadlock-list"></div>
+      </section>
+
+      <section class="panel unreachable-panel" aria-labelledby="unreach-title">
+        <div class="section-kicker"><span class="kicker-index">03</span> REACHABILITY</div>
+        <h2 id="unreach-title">Unreachable component states</h2>
+        <p class="panel-intro">Declared states absent from every reachable product tuple.</p>
+        <div id="unreach" class="unreachable-list"></div>
+        <div class="definition-note"><span class="definition-icon" aria-hidden="true">i</span><span><b>Not a global-state count.</b> These are component states (such as <code>FAIL</code>) never visited by BFS.</span></div>
+      </section>
+    </div>
+
+    <section class="panel checker-panel" aria-labelledby="checker-title">
+      <div class="panel-heading checker-heading">
+        <div><div class="section-kicker"><span class="kicker-index">04</span> INTERACTIVE TRACE</div><h2 id="checker-title">Invalid-sequence checker</h2></div>
+        <span class="mini-label">REPLAY FROM START STATE</span>
+      </div>
+      <p class="panel-intro">Enter events separated by commas or spaces. The replay stops at the first event the current global state cannot take.</p>
+      <label class="sr-only" for="seq">Comma- or whitespace-separated protocol events</label>
+      <div class="sequence-entry">
+        <input id="seq" type="text" autocomplete="off" spellcheck="false" placeholder="s1_auth_req, s1_auth_ok, s1_data, s1_ack" aria-describedby="sequence-help">
+        <button id="checkBtn" class="button-secondary" type="button">Check sequence <span aria-hidden="true">→</span></button>
+      </div>
+      <p id="sequence-help" class="input-hint">Events use sender prefixes such as <code>s1_</code> and <code>s2_</code>.</p>
+      <div class="example-row" aria-label="Sequence examples">
+        <button class="example-chip" type="button" data-seq="s1_auth_req, s1_auth_ok, s1_data, s1_ack"><span class="chip-index">A</span> Happy path</button>
+        <button class="example-chip" type="button" data-seq="s1_data"><span class="chip-index">B</span> Data before auth</button>
+        <button class="example-chip" type="button" data-seq="s1_auth_req, s2_auth_req"><span class="chip-index">C</span> Receiver busy <small>2+ senders</small></button>
+        <button class="example-chip" type="button" data-seq="s1_auth_req, s1_auth_ok, s1_data, s1_timeout, s1_ack"><span class="chip-index">D</span> Timeout then late ACK</button>
+      </div>
+      <div id="seqOut" class="sequence-output" aria-live="polite"></div>
+    </section>
+
+    <section class="panel diagram-panel" aria-labelledby="diagram-title">
+      <div class="panel-heading">
+        <div><div class="section-kicker"><span class="kicker-index">05</span> STATE-SPACE MAP</div><h2 id="diagram-title">Product automaton</h2></div>
+        <div class="diagram-legend" aria-label="Diagram legend"><span><i class="legend-start"></i> Start</span><span><i class="legend-final"></i> Final</span><span><i class="legend-dead"></i> Deadlock</span></div>
+      </div>
+      <p class="panel-intro">Each node is a global tuple; arrows are enabled events. Rendering is limited to 60 states for readability.</p>
+      <div id="diagram" class="diagram-frame" role="img" aria-label="Reachable product automaton diagram"></div>
+      <details class="dot-details">
+        <summary><span>DOT source &amp; offline fallback</span><span class="summary-hint">Copy into edotor.net or another Graphviz viewer</span></summary>
+        <div class="dot-tools"><span class="dot-explain">This exact graph source is generated from the explored state space.</span><button id="copyDot" class="text-button" type="button">Copy DOT</button></div>
+        <label class="sr-only" for="dot">Graphviz DOT source for the reachable product automaton</label>
+        <textarea id="dot" readonly rows="10" spellcheck="false"></textarea>
+      </details>
+    </section>
+
+    <section class="panel tables-panel" aria-labelledby="tables-title">
+      <div class="panel-heading">
+        <div><div class="section-kicker"><span class="kicker-index">06</span> COMPONENT MODELS</div><h2 id="tables-title">DFA transition tables</h2></div>
+        <span class="mini-label">PARTIAL DETERMINISTIC AUTOMATA</span>
+      </div>
+      <p class="panel-intro">Missing transitions mean an event is not allowed in that state. <code>FAIL</code> and <code>R_ERROR</code> are declared but unreachable.</p>
+      <div id="tables" class="tables-grid"></div>
+    </section>
+
+    <section class="learning-grid">
+      <section class="panel explainer-panel" aria-labelledby="how-title">
+        <div class="section-kicker"><span class="kicker-index">07</span> MODEL NOTES</div>
+        <h2 id="how-title">How to read this verifier</h2>
+        <ol class="how-list">
+          <li><span>01</span><div><b>Each participant is a DFA.</b><p>One deterministic sender automaton per sender, plus one receiver automaton. Their alphabets contain the message and timeout events they know.</p></div></li>
+          <li><span>02</span><div><b>Compose the product.</b><p>A global state is a tuple, for example <code>(S1:IDLE, S2:IDLE, R:R_IDLE)</code>. On a shared event, every DFA that knows it must move together; private timeouts move only their sender.</p></div></li>
+          <li><span>03</span><div><b>Explore with BFS.</b><p>Visit each reachable tuple once, recording parent links and enabled edges. This is reachability analysis; the first recorded path to a deadlock is shortest.</p></div></li>
+          <li><span>04</span><div><b>Separate completion from deadlock.</b><p>All senders <code>DONE</code> plus receiver <code>R_IDLE</code> is final. A reachable non-final tuple with no outgoing transition is a deadlock.</p></div></li>
+        </ol>
+        <div class="model-limit"><b>Abstraction boundary</b><p>Messages are abstract events. There are no real clocks, message loss, or reordering; a timeout is modelled as an event that may fire in a waiting state.</p></div>
+      </section>
+
+      <section class="panel reference-panel" aria-labelledby="reference-title">
+        <div class="section-kicker"><span class="kicker-index">08</span> EXPECTED COUNTS</div>
+        <h2 id="reference-title">Guide reference · senders 1–4</h2>
+        <div class="reference-table-wrap"><table class="reference-table">
+          <thead><tr><th>Mode</th><th>Senders</th><th>States</th><th>Edges</th><th>Deadlocks</th></tr></thead>
+          <tbody>
+            <tr><td>Buggy</td><td>1</td><td>7</td><td>6</td><td>2</td></tr>
+            <tr><td>Buggy</td><td>2</td><td>24</td><td>24</td><td>8</td></tr>
+            <tr><td>Buggy</td><td>3</td><td>68</td><td>72</td><td>24</td></tr>
+            <tr><td>Buggy</td><td>4 · bonus</td><td>176</td><td>192</td><td>64</td></tr>
+            <tr class="fixed-row"><td>Fixed</td><td>1</td><td>7</td><td>9</td><td>0</td></tr>
+            <tr class="fixed-row"><td>Fixed</td><td>2</td><td>24</td><td>36</td><td>0</td></tr>
+            <tr class="fixed-row"><td>Fixed</td><td>3</td><td>68</td><td>108</td><td>0</td></tr>
+            <tr class="fixed-row"><td>Fixed</td><td>4 · bonus</td><td>176</td><td>288</td><td>0</td></tr>
+          </tbody>
+        </table></div>
+        <p class="complexity-note"><span>O(V × E<sub>alphabet</sub>)</span> BFS visits each reachable state once and tries each event; the product can grow quickly with more participants.</p>
+      </section>
+    </section>
+
+    <details class="panel demo-details">
+      <summary><span><span class="section-kicker"><span class="kicker-index">09</span> PRESENTATION NOTES</span><b>Two-minute demo &amp; judge questions</b></span><span class="details-plus" aria-hidden="true">+</span></summary>
+      <div class="demo-content">
+        <div>
+          <h3>2-minute walkthrough</h3>
+          <ol class="demo-script">
+            <li><time>0:00</time><span>Frame PS05: multiple senders and a receiver; find deadlocks, unreachable states, and invalid sequences. Start at Buggy + 2 senders.</span></li>
+            <li><time>0:15</time><span>Point to the sender/receiver tables and explain synchronous moves on shared events.</span></li>
+            <li><time>0:35</time><span>Verify: BFS explores reachable tuples; a deadlock is non-final with no enabled transition.</span></li>
+            <li><time>0:55</time><span>Show the shortest retry trace: <code>s1_auth_req → s1_timeout_auth</code>.</span></li>
+            <li><time>1:15</time><span>Show <code>FAIL</code>/<code>R_ERROR</code> as unreachable and reject “Data before auth.”</span></li>
+            <li><time>1:25</time><span>Compare “Timeout then late ACK” in Buggy and Fixed.</span></li>
+            <li><time>1:45</time><span>Switch to Fixed: receiver tolerates duplicates and sender accepts a late ACK; deadlocks fall to zero.</span></li>
+            <li><time>2:00</time><span>Show the 3-sender scale (68 reachable states), then optionally enable the mutation to restore a deadlock.</span></li>
+          </ol>
+        </div>
+        <div>
+          <h3>Likely questions</h3>
+          <dl class="judge-qa">
+            <dt>Why DFAs, not NFAs?</dt><dd>For each state and event there is at most one next state, so behaviour is deterministic.</dd>
+            <dt>What is the alphabet?</dt><dd>Per-sender events: <code>auth_req</code>, <code>auth_ok</code>, <code>data</code>, <code>ack</code>, <code>timeout</code>, and <code>timeout_auth</code>, with sender prefixes.</dd>
+            <dt>Why is <code>S:DONE, R:R_IDLE</code> not deadlocked?</dt><dd>It is a valid final state: the protocol completed.</dd>
+            <dt>How does the product handle timeouts?</dt><dd>Timeout events are private to each sender; retry is represented by a transition back to the retry-ready sender state.</dd>
+            <dt>What are the limits?</dt><dd>Messages are abstracted into events; no real clocks, loss, or reordering are modelled.</dd>
+          </dl>
+        </div>
+      </div>
+    </details>
+
+    <footer class="page-footer"><span><b>TRACE / LAB</b> · PS05 Protocol Verification</span><span>Partial DFAs · Product states · Breadth-first search</span></footer>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@viz-js/viz@3/lib/viz-standalone.js" defer></script>
+  <script src="script.js" defer></script>
+</body>
+</html>
